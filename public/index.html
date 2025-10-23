@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Todos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+      /* Mobile-first dark theme */
+      body {
+        margin: 0;
+        padding: 2rem 1rem;
+        font-family: "Poppins", sans-serif;
+        background: #0d1117;
+        color: #e0e0e0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+      }
+
+      h1 {
+        font-size: 2rem;
+        margin-bottom: 2rem;
+        color: #4da6ff;
+      }
+
+      ul {
+        list-style: none;
+        padding: 0;
+        width: 100%;
+        max-width: 480px;
+      }
+
+      li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.2rem;
+        margin-bottom: 0.8rem;
+        background: #161b22;
+        border-left: 4px solid #4da6ff;
+        border-radius: 12px;
+        transition:
+          transform 0.1s,
+          background 0.2s;
+      }
+
+      li:hover {
+        background: #1f272e;
+      }
+
+      /* Task text left-aligned */
+      .task-text {
+        flex-grow: 1;
+        margin-right: 1rem;
+        font-size: 1.1rem;
+      }
+
+      .done {
+        opacity: 0.6;
+        text-decoration: line-through;
+      }
+
+      /* Sleek checkbox on right */
+      input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+        accent-color: #4da6ff;
+        cursor: pointer;
+      }
+
+      #newTaskContainer {
+        display: flex;
+        margin-top: 2rem;
+        width: 100%;
+        max-width: 480px;
+      }
+
+      #newTask {
+        flex-grow: 1;
+        padding: 0.8rem 1rem;
+        border-radius: 12px;
+        border: none;
+        font-size: 1rem;
+        background: #161b22;
+        color: #e0e0e0;
+      }
+
+      #newTask::placeholder {
+        color: #888;
+      }
+
+      #addBtn {
+        margin-left: 0.5rem;
+        padding: 0.8rem 1rem;
+        background: #4da6ff;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        color: #0d1117;
+        transition: transform 0.1s;
+      }
+
+      #addBtn:active {
+        transform: scale(0.95);
+      }
+
+      button.delete-btn {
+        background: transparent;
+        border: 2px solid #ff4d4d;
+        color: #ff4d4d;
+        padding: 0.3rem 0.6rem;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        margin-left: 0.5rem;
+        transition: 0.2s;
+      }
+
+      button.delete-btn:hover {
+        background: #ff4d4d;
+        color: #fff;
+      }
+
+      @media (max-width: 480px) {
+        h1 {
+          font-size: 1.8rem;
+        }
+        .task-text {
+          font-size: 1rem;
+        }
+        #newTaskContainer {
+          flex-direction: column;
+        }
+        #addBtn {
+          margin-left: 0;
+          margin-top: 0.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Todos</h1>
+    <ul id="todoList"></ul>
+    <div id="newTaskContainer">
+      <input type="text" id="newTask" placeholder="Add a new task..." />
+      <button id="addBtn">Add</button>
+    </div>
+
+    <script>
+      const todoList = document.getElementById("todoList");
+      const newTask = document.getElementById("newTask");
+      const addBtn = document.getElementById("addBtn");
+
+      const socket = io();
+
+      const fetchTodos = async () => {
+        const res = await fetch(`/notes/todos`);
+        const todos = await res.json();
+        renderTodos(todos);
+      };
+
+      const renderTodos = (todos) => {
+        todoList.innerHTML = "";
+        todos.forEach((t, i) => {
+          const li = document.createElement("li");
+          li.className = t.done ? "done" : "";
+
+          const span = document.createElement("span");
+          span.className = "task-text";
+          span.textContent = t.task;
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = t.done;
+          checkbox.addEventListener("change", async () => {
+            await fetch("/notes/todos", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ index: i, done: checkbox.checked }),
+            });
+            fetchTodos();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "delete-btn";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", async () => {
+            await fetch("/notes/todos", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ index: i }),
+            });
+            fetchTodos();
+          });
+
+          li.appendChild(span);
+          li.appendChild(checkbox);
+          li.appendChild(delBtn);
+          todoList.appendChild(li);
+        });
+      };
+
+      addBtn.addEventListener("click", async () => {
+        const task = newTask.value.trim();
+        if (!task) return;
+        await fetch("/notes/todos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task }),
+        });
+        newTask.value = "";
+        fetchTodos();
+      });
+
+      socket.on("file-updated", fetchTodos);
+
+      fetchTodos();
+    </script>
+  </body>
+</html>
